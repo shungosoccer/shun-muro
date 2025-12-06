@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>課題管理アプリ</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- React & ReactDOM CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <!-- Babel CDN (JSXをブラウザで変換) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const getUsers = () => JSON.parse(localStorage.getItem("users") || "{}");
+    const setUsers = (users) => localStorage.setItem("users", JSON.stringify(users));
+
+    const App = () => {
+      const [page, setPage] = useState("login");
+      const [currentUser, setCurrentUser] = useState(null);
+
+      const handleLogin = (username) => {
+        setCurrentUser(username);
+        setPage("dashboard");
+      };
+
+      const handleLogout = () => {
+        setCurrentUser(null);
+        setPage("login");
+      };
+
+      const goToRegister = () => setPage("register");
+      const handleRegister = () => setPage("login");
+
+      return (
+        <>
+          {page === "login" && <Login onLogin={handleLogin} goToRegister={goToRegister} />}
+          {page === "register" && <Register onRegister={handleRegister} />}
+          {page === "dashboard" && <Dashboard username={currentUser} onLogout={handleLogout} />}
+        </>
+      );
+    };
+
+    const Login = ({ onLogin, goToRegister }) => {
+      const [username, setUsername] = useState("");
+      const [password, setPassword] = useState("");
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        const users = getUsers();
+        if (users[username] && users[username].password === password) {
+          localStorage.setItem("currentUser", username);
+          onLogin(username);
+        } else {
+          alert("ユーザー名またはパスワードが間違っています");
+        }
+      };
+
+      return (
+        <div>
+          <h2>ログイン</h2>
+          <form onSubmit={handleSubmit}>
+            <label>ユーザー名: <input value={username} onChange={e => setUsername(e.target.value)} required /></label><br/>
+            <label>パスワード: <input type="password" value={password} onChange={e => setPassword(e.target.value)} required /></label><br/>
+            <button type="submit">ログイン</button>
+          </form>
+          <p>新規登録は <button onClick={goToRegister}>こちら</button></p>
+        </div>
+      );
+    };
+
+    const Register = ({ onRegister }) => {
+      const [username, setUsername] = useState("");
+      const [password, setPassword] = useState("");
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        const users = getUsers();
+        if (users[username]) { alert("ユーザー名は既に存在します"); return; }
+        users[username] = { password, tasks: [] };
+        setUsers(users);
+        alert("登録成功！ログインしてください");
+        onRegister();
+      };
+
+      return (
+        <div>
+          <h2>新規登録</h2>
+          <form onSubmit={handleSubmit}>
+            <label>ユーザー名: <input value={username} onChange={e => setUsername(e.target.value)} required /></label><br/>
+            <label>パスワード: <input type="password" value={password} onChange={e => setPassword(e.target.value)} required /></label><br/>
+            <button type="submit">登録</button>
+          </form>
+        </div>
+      );
+    };
+
+    const Dashboard = ({ username, onLogout }) => {
+      const [tasks, setTasks] = useState([]);
+
+      useEffect(() => {
+        const users = getUsers();
+        if (users[username]) setTasks(users[username].tasks);
+      }, [username]);
+
+      const addTask = (task) => {
+        const newTasks = [...tasks, task];
+        setTasks(newTasks);
+        const users = getUsers();
+        users[username].tasks = newTasks;
+        setUsers(users);
+      };
+
+      return (
+        <div>
+          <h2>課題管理</h2>
+          <p>ユーザー: {username}</p>
+          <TaskTable tasks={tasks} setTasks={setTasks} addTask={addTask} username={username} />
+          <button onClick={onLogout}>ログアウト</button>
+        </div>
+      );
+    };
+
+    const TaskTable = ({ tasks, setTasks, addTask, username }) => {
+      const [course, setCourse] = useState("");
+      const [title, setTitle] = useState("");
+      const [deadline, setDeadline] = useState("");
+
+      const handleAdd = (e) => {
+        e.preventDefault();
+        const newTask = { course, title, deadline, completed: false, status: "未完了" };
+        addTask(newTask);
+        setCourse(""); setTitle(""); setDeadline("");
+      };
+
+      const toggleComplete = (index) => {
+        const newTasks = [...tasks];
+        newTasks[index].completed = !newTasks[index].completed;
+        setTasks(newTasks);
+        const users = getUsers();
+        users[username].tasks = newTasks;
+        setUsers(users);
+      };
+
+      const deleteTask = (index) => {
+        const newTasks = [...tasks];
+        newTasks.splice(index, 1);
+        setTasks(newTasks);
+        const users = getUsers();
+        users[username].tasks = newTasks;
+        setUsers(users);
+      };
+
+      const now = new Date();
+
+      return (
+        <div>
+          <h3>課題追加</h3>
+          <form onSubmit={handleAdd}>
+            <label>講義名: <input value={course} onChange={e => setCourse(e.target.value)} required /></label><br/>
+            <label>課題名: <input value={title} onChange={e => setTitle(e.target.value)} required /></label><br/>
+            <label>期限: <input type="datetime-local" value={deadline} onChange={e => setDeadline(e.target.value)} required /></label><br/>
+            <button type="submit">追加</button>
+          </form>
+
+          <h3>課題一覧</h3>
+          <table className="taskTable">
+            <thead>
+              <tr>
+                <th>講義名</th>
+                <th>課題名</th>
+                <th>期限</th>
+                <th>状態</th>
+                <th>完了チェック</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tasks.sort((a,b) => new Date(a.deadline) - new Date(b.deadline)).map((task,index)=>{
+                const deadlineDate = new Date(task.deadline);
+                let status = "未完了";
+                if (!task.completed && deadlineDate < now) status = "未提出";
+                else if (task.completed) status = "完了";
+                task.status = status;
+
+                return (
+                  <tr key={index} className={`${status==="未提出"?"overdue":""} ${task.completed?"completed":""}`}>
+                    <td>{task.course}</td>
+                    <td>{task.title}</td>
+                    <td>{deadlineDate.toLocaleString()}</td>
+                    <td>{status}</td>
+                    <td><input type="checkbox" checked={task.completed} onChange={()=>toggleComplete(index)} /></td>
+                    <td><button className="deleteBtn" onClick={()=>deleteTask(index)}>削除</button></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      );
+    };
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
+
+
+
+
+

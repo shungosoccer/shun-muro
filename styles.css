@@ -1,0 +1,41 @@
+body { font-family: Arial, sans-serif; margin: 20px; }
+input { margin-bottom: 10px; }
+
+/* テーブル枠 */
+table.taskTable {
+  border-collapse: collapse;
+  width: 100%;
+  border: 1px solid #ccc;
+}
+
+table.taskTable th,
+table.taskTable td {
+  border: 1px solid #ccc;
+  padding: 8px;
+  text-align: left;
+}
+
+/* 期限切れ（未提出） */
+table.taskTable tr.overdue {
+  background-color: #fdd !important;
+}
+
+/* 完了済み */
+table.taskTable tr.completed {
+  text-decoration: line-through;
+  color: gray;
+}
+
+/* 削除ボタン */
+button.deleteBtn {
+  background-color: #f66;
+  color: white;
+  border: none;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+button.deleteBtn:hover {
+  background-color: #d44;
+}
+
